@@ -461,7 +461,9 @@ fn behaviors(w: &mut Writer, x: &mut Exp, ids: &mut Ids, e: &Eff) {
                 _ => "playFrom(0.0)",
             };
             w.tag("p:cmd").attr("type", "call").attr("cmd", cmd).open();
-            cbhvr(w, ids, e, 1, None, &[], None);
+            // The behaviour's duration is the clip's play length, which the reader takes back as
+            // the effect's; a command with no length (Pause, Stop, or a Play with none) writes 1.
+            cbhvr(w, ids, e, dur, None, &[], None);
             w.close();
         }
     }

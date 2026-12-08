@@ -89,3 +89,39 @@ fn every_transition_and_animation_survives_writing_and_reading() {
         }
     }
 }
+
+/// A Play media effect keeps its length (the clip's play time) through a save: the writer gave
+/// the media command's behaviour a 1 ms duration, which reads back as no length.
+#[test]
+fn a_play_effect_keeps_its_clip_length() {
+    use craft_pptx::anim::AnimClass;
+    use craft_pptx::{MediaClip, ShapeKind};
+    let mut p = Presentation::default();
+    let (m, last) = Plain.master(p.slide_size, 0);
+    let layout = m.layouts[0].id;
+    p.masters.push(Arc::new(m));
+    p.next_id = last;
+    let audio = p.add_media("narration.m4a", "audio/mp4", b"audio".to_vec()).unwrap();
+    let id = SlideId(p.alloc_id().unwrap());
+    let shape = ShapeId(p.alloc_id().unwrap());
+    let mut s = Slide { id, layout, ..Default::default() };
+    s.shapes.push(Shape {
+        id: shape,
+        xfrm: Some(Xfrm::new(10.0, 10.0, 48.0, 48.0)),
+        kind: ShapeKind::Media(MediaClip { media: audio, video: false, volume: 1.0, ..Default::default() }),
+        ..Default::default()
+    });
+    let play = |ms: u32, effect: &str| Animation {
+        shape,
+        class: AnimClass::Media,
+        effect: effect.into(),
+        start: AnimStart::AfterPrevious,
+        duration_ms: ms,
+        ..Default::default()
+    };
+    s.animations = vec![play(16_128, "play"), play(0, "stop")];
+    p.slides.push(Arc::new(s));
+    let back = craft_pptx::import(&craft_pptx::export(&p, &Plain).unwrap(), &Plain).unwrap();
+    let got: Vec<(String, u32)> = back.slides[0].animations.iter().map(|a| (a.effect.clone(), a.duration_ms)).collect();
+    assert_eq!(got, vec![("play".to_string(), 16_128), ("stop".to_string(), 0)]);
+}
