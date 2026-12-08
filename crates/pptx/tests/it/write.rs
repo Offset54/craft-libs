@@ -344,3 +344,21 @@ fn templates_and_shows_differ_in_the_main_content_type() {
         assert_eq!(craft_pptx::import(&bytes, &Plain).unwrap().slides.len(), 1);
     }
 }
+
+/// A theme line style without a fill draws no outline, and keeps none after a save: the writer
+/// used to give it the placeholder colour, so every shape whose style points at it gained an
+/// outline on reopening.
+#[test]
+fn a_theme_line_style_without_a_fill_keeps_none() {
+    let mut p = deck();
+    let m = Arc::make_mut(&mut p.masters[0]);
+    for l in &mut m.theme.format.lines {
+        l.fill = None;
+    }
+    let back = round_trip(&p);
+    let fills: Vec<_> = back.masters[0].theme.format.lines.iter().map(|l| l.fill.is_some()).collect();
+    assert_eq!(fills, vec![false, false, false]);
+    // Filled ones keep their fill.
+    let back = round_trip(&deck());
+    assert!(back.masters[0].theme.format.lines.iter().all(|l| l.fill.is_some()));
+}
