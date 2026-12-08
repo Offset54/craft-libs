@@ -362,3 +362,35 @@ fn a_theme_line_style_without_a_fill_keeps_none() {
     let back = round_trip(&deck());
     assert!(back.masters[0].theme.format.lines.iter().all(|l| l.fill.is_some()));
 }
+
+/// A SmartArt drawing shape whose text has no anchor of its own (centred, in the model) is
+/// written with `anchor="ctr"`, as `p:sp` is: a `dsp:sp` without one reads back at the top.
+#[test]
+fn smartart_drawing_text_is_written_centred() {
+    use craft_drawingml::diagram::{Diagram, DiagramNode};
+    let mut p = deck();
+    let member = Shape {
+        id: ShapeId(p.alloc_id().unwrap()),
+        xfrm: Some(Xfrm::new(0.0, 0.0, 200.0, 100.0)),
+        geom: Geom::preset("rect"),
+        text: Some(TextBody::from_text("Middle")),
+        ..Default::default()
+    };
+    let child = Xfrm::new(0.0, 0.0, 200.0, 100.0);
+    add(
+        &mut p,
+        Shape {
+            xfrm: Some(child),
+            kind: ShapeKind::Group { children: vec![member], child },
+            diagram: Some(Diagram {
+                kind: "list".into(),
+                nodes: vec![DiagramNode { text: "Middle".into(), ..Default::default() }],
+                ..Default::default()
+            }),
+            ..Default::default()
+        },
+    );
+    let bytes = craft_pptx::export(&p, &Plain).unwrap();
+    let drawing = part(&bytes, "ppt/diagrams/drawing1.xml");
+    assert!(drawing.contains(r#"anchor="ctr""#), "{drawing}");
+}
